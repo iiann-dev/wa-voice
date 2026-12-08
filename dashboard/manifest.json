@@ -1,0 +1,13 @@
+{
+  "name": "wa-voice",
+  "label": "WhatsApp Voice",
+  "description": "Pair, configure and test WhatsApp voice calls with Hermes",
+  "icon": "MessageSquare",
+  "tab": {
+    "path": "/wa-voice",
+    "position": "end"
+  },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py",
+  "css": "dist/style.css"
+}
