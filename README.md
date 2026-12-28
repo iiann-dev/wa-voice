@@ -1,11 +1,11 @@
 # wa-voice
 
-A privately maintained WhatsApp voice line for [Hermes Agent](https://github.com/NousResearch/hermes-agent).
+A self-hosted WhatsApp voice line for [Hermes Agent](https://github.com/NousResearch/hermes-agent).
 Call your bot's number and talk to your agent, or let Hermes ring you when something cannot wait.
 
-This is our own copy: forked from the MIT-licensed `hermes-whatsapp-voice` project, rebranded under
-the `wa-voice` id, and changed so that **nothing is fetched from the original author's repository at
-runtime** — the Rust sidecar is built locally from the source bundled here.
+An independent fork of the MIT-licensed `hermes-whatsapp-voice` project, rebranded under the
+`wa-voice` id, and changed so that **nothing is fetched from the original author's repository at
+runtime** — the Rust sidecar is built from the source bundled here.
 
 ## What it does
 
@@ -63,7 +63,7 @@ hermes plugins validate ~/projects/wa-voice
 # set the only number that will ever be called / answered
 hermes config set plugins.entries.wa-voice.settings.owner_number +155****4567
 
-# build and install the sidecar from source (first build takes a few minutes)
+# build and install the sidecar from the Rust source
 hermes wa-voice install
 
 # link the sidecar to the bot's WhatsApp number (shows a QR code)
@@ -83,6 +83,10 @@ hermes wa-voice call "Testing the new voice line"
 
 The setup runbook in `skills/setup/SKILL.md` walks an agent through the same steps, and Hermes can
 load it as `wa-voice:setup`.
+
+No Rust toolchain? Every green CI run uploads the `wa-voice-sidecar-linux-x86_64` artifact; copy
+its `wa-voice-sidecar` binary to `~/.hermes/plugin-data/wa-voice/bin/wa-voice-sidecar`
+(`chmod +x`) instead of building locally.
 
 ## Configuration
 
