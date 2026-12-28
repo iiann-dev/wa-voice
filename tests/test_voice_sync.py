@@ -10,9 +10,7 @@ from conftest import FakeCtx
 def _lune_pick(home, model="gemini-4-live", voice="Laomedeia"):
     path = home / "cache" / "lune-live-last-choice.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps({"choice": {"model": model, "voice": voice, "persona": "hermes"}, "base": {}})
-    )
+    path.write_text(json.dumps({"choice": {"model": model, "voice": voice, "persona": "hermes"}, "base": {}}))
     return path
 
 
@@ -54,8 +52,7 @@ def test_sidecar_env_carries_the_synced_identity(plugin, tmp_path, monkeypatch):
     assert (env["HWV_MODEL"], env["HWV_VOICE"]) == ("gemini-4-live", "Laomedeia")
     assert env["HWV_LUNE_CHOICE"] == str(choice)
 
-    ctx = FakeCtx(owner_number="+15551234567", voice_model="gemini-3.8-live", voice="Kore",
-                  voice_sync=False)
+    ctx = FakeCtx(owner_number="+15551234567", voice_model="gemini-3.8-live", voice="Kore", voice_sync=False)
     env = sc.sidecar_env(ctx)
     assert (env["HWV_MODEL"], env["HWV_VOICE"]) == ("gemini-3.8-live", "Kore")
     assert env["HWV_LUNE_CHOICE"] == ""

@@ -96,8 +96,7 @@ def build_from_source(dest: Path) -> None:
     cargo = shutil.which("cargo")
     if not cargo:
         raise SidecarError(
-            "Rust is not installed. Install it from https://rustup.rs "
-            "(cmake and a C compiler are also needed)."
+            "Rust is not installed. Install it from https://rustup.rs (cmake and a C compiler are also needed)."
         )
     src = PLUGIN_DIR / "sidecar"
     if not (src / "Cargo.toml").exists():
@@ -140,7 +139,7 @@ def hermes_home() -> Path:
         from hermes_constants import get_hermes_home
 
         return Path(get_hermes_home())
-    except Exception:
+    except Exception:  # noqa: BLE001 - a missing Hermes home must not break the sync helper
         return Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
 
 
@@ -171,8 +170,7 @@ def voice_identity(ctx) -> dict[str, str]:
         pick = lune_live_choice()
         if pick:
             return {**pick, "source": "lune-live"}
-    return {"model": str(s["voice_model"] or "").strip(), "voice": str(s["voice"] or "").strip(),
-            "source": "wa-voice"}
+    return {"model": str(s["voice_model"] or "").strip(), "voice": str(s["voice"] or "").strip(), "source": "wa-voice"}
 
 
 def gemini_key() -> str:

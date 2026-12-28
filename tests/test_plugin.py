@@ -206,4 +206,3 @@ def test_dashboard_settings_reject_unknown_keys_and_wrong_types(plugin, monkeypa
     calls.clear()
     api.save_settings({"voice": "Puck", "voice_sync": True})
     assert calls == [[prefix + "voice", "Puck"], [prefix + "voice_sync", "true"]]
-

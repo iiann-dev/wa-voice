@@ -154,7 +154,7 @@ def _calls(ctx, limit: int) -> None:
 
 def setup_parser(subparser) -> None:
     subs = subparser.add_subparsers(dest="wv_command")
-    install = subs.add_parser("install", help="Build and install the sidecar binary from the bundled Rust source")
+    subs.add_parser("install", help="Build and install the sidecar binary from the bundled Rust source")
     pair = subs.add_parser("pair", help="Link the sidecar to your bot's WhatsApp number (shows a QR code)")
     pair.add_argument("--phone", help="Bot's phone number, to link with a pair code instead of a QR code")
     subs.add_parser("serve", help="Run the sidecar in the foreground")

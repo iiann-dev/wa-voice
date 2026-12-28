@@ -48,9 +48,7 @@ class Ctx:
     def get_config(self, key, default=None):
         from hermes_cli.config import load_config_readonly
 
-        entry = ((load_config_readonly() or {}).get("plugins", {}).get("entries", {}) or {}).get(
-            "wa-voice"
-        ) or {}
+        entry = ((load_config_readonly() or {}).get("plugins", {}).get("entries", {}) or {}).get("wa-voice") or {}
         return (entry.get("settings") or {}).get(key, default)
 
 
