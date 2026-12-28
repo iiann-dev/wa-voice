@@ -391,6 +391,7 @@ fn test_config(gemini_url: &str, hermes_url: &str) -> Config {
         gemini_url: gemini_url.into(),
         model: "gemini-3.8-live".into(),
         voice: "Kore".into(),
+        voice_choice_file: None,
         assistant_name: "Hermes".into(),
         voice_instructions: String::new(),
         languages: vec![],

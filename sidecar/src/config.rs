@@ -206,21 +206,20 @@ fn valid_voice(text: &str) -> bool {
 /// otherwise the configured pair. Read at every call start, so a new pick in Lune Live applies to
 /// the next call without restarting the sidecar.
 pub fn identity_from(file: Option<&std::path::Path>, model: &str, voice: &str) -> (String, String) {
-    if let Some(path) = file {
-        if let Ok(raw) = std::fs::read_to_string(path) {
-            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) {
-                let picked = |key: &str| {
-                    value["choice"][key]
-                        .as_str()
-                        .unwrap_or("")
-                        .trim()
-                        .to_owned()
-                };
-                let (picked_model, picked_voice) = (picked("model"), picked("voice"));
-                if valid_model(&picked_model) && valid_voice(&picked_voice) {
-                    return (picked_model, picked_voice);
-                }
-            }
+    if let Some(path) = file
+        && let Ok(raw) = std::fs::read_to_string(path)
+        && let Ok(raw_value) = serde_json::from_str::<serde_json::Value>(&raw)
+    {
+        let picked = |key: &str| {
+            raw_value["choice"][key]
+                .as_str()
+                .unwrap_or("")
+                .trim()
+                .to_owned()
+        };
+        let (picked_model, picked_voice) = (picked("model"), picked("voice"));
+        if valid_model(&picked_model) && valid_voice(&picked_voice) {
+            return (picked_model, picked_voice);
         }
     }
     (model.to_owned(), voice.to_owned())
