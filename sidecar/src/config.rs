@@ -38,6 +38,10 @@ pub struct Config {
     /// runs, audits, long reports) legitimately needs more than three minutes.
     pub hermes_timeout: Duration,
     pub ring_timeout: Duration,
+    /// Inbound calls ring this long before the sidecar answers, like a person reaching for the phone.
+    pub answer_delay: Duration,
+    /// Random 0..=jitter seconds added to the answer delay so it never feels mechanical.
+    pub answer_delay_jitter: Duration,
     pub max_duration: Duration,
     /// End a call after this long with nobody speaking.
     pub silence_timeout: Duration,
@@ -98,6 +102,18 @@ pub fn parse_duration(s: &str) -> Result<Duration> {
     Ok(Duration::from_secs(secs))
 }
 
+/// Seconds for the inbound "pick up" delay; unlike a duration, zero is valid (no delay).
+fn seconds(name: &str, default: u64) -> Result<Duration> {
+    let raw = var(name, &default.to_string());
+    let value: u64 = raw
+        .parse()
+        .map_err(|_| anyhow::anyhow!("{name} must be a whole number of seconds, got {raw:?}"))?;
+    if value > 300 {
+        anyhow::bail!("{name} must be 300 seconds or less");
+    }
+    Ok(Duration::from_secs(value))
+}
+
 fn live_config(raw: &str) -> Result<serde_json::Value> {
     let value: serde_json::Value =
         serde_json::from_str(raw).context("live_config is not valid JSON")?;
@@ -156,6 +172,8 @@ impl Config {
             hermes_api_key: var("HERMES_API_KEY", ""),
             hermes_timeout: parse_duration(&var("HWV_HERMES_TIMEOUT", "180s"))?,
             ring_timeout: parse_duration(&var("HWV_RING_TIMEOUT", "45s"))?,
+            answer_delay: seconds("HWV_ANSWER_DELAY", 3)?,
+            answer_delay_jitter: seconds("HWV_ANSWER_DELAY_JITTER", 2)?,
             max_duration: parse_duration(&var("HWV_MAX_DURATION", "15m"))?,
             silence_timeout: parse_duration(&var("HWV_SILENCE_TIMEOUT", "180s"))?,
             hangup_grace: parse_duration(&var("HWV_HANGUP_GRACE", "3s"))?,

@@ -27,6 +27,8 @@ Restart the sidecar after a change: the dashboard's **Restart sidecar** button, 
 | `history_chars` | `30000` | `core_session`: recent chat history given to the voice at call start |
 | `live_config` | `{}` | Advanced: any Gemini Live setup field, merged over the defaults (see below) |
 | `ring_timeout_seconds` | `45` | How long an outbound call rings |
+| `answer_delay_seconds` | `3` | When you call the bot, how long it rings before the voice answers (a human beat); `0` answers instantly |
+| `answer_delay_jitter_seconds` | `2` | Random extra seconds on top of the pickup delay, so it isn't the same beat every time (`3-5 s` total by default) |
 | `max_call_minutes` | `15` | Hard cap per call |
 | `silence_hangup_seconds` | `180` | End a call when nobody has spoken for this long (e.g. left on hold) |
 | `pause_before_reply_ms` | `600` | How long you can pause before the voice takes your turn as over and replies; raise it if it cuts you off |

@@ -614,6 +614,19 @@ impl Bridge {
             Ok(r) => r,
             Err(e) => return log::info!("ignoring owner call: {e}"),
         };
+        // A human picks up after a beat, not the instant the phone rings: keep the call ringing
+        // for the configured delay (plus jitter) before accepting it.
+        self.calls
+            .update(&record.id, |r| r.status = Status::Ringing);
+        let wait = self.answer_wait();
+        if !wait.is_zero() {
+            log::info!(
+                "call {}: ringing; answering in {:.1}s",
+                record.id,
+                wait.as_secs_f32()
+            );
+            tokio::time::sleep(wait).await;
+        }
         let (mic_tx, mic_rx) = async_channel::bounded::<Vec<i16>>(8);
         let (spk_tx, spk_rx) = async_channel::bounded::<Vec<i16>>(64);
         let handle = match client
@@ -639,6 +652,19 @@ impl Bridge {
         );
         self.converse(&record.id, &handle, mic_tx, spk_rx, CallInfo::inbound())
             .await;
+    }
+
+    /// How long an incoming call rings before this side accepts it: the configured beat plus a
+    /// random 0..=jitter seconds, so the delay never feels mechanical.
+    fn answer_wait(&self) -> Duration {
+        let base = self.cfg.answer_delay.as_secs();
+        let jitter = self.cfg.answer_delay_jitter.as_secs();
+        let extra = if jitter == 0 {
+            0
+        } else {
+            rand::rng().random_range(0..=jitter)
+        };
+        Duration::from_secs(base + extra)
     }
 
     /// Asks Hermes for a short briefing so the voice model shares its name, persona and memory.

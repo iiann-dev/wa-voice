@@ -1,7 +1,7 @@
 name: wa-voice
 label: WhatsApp Voice Calls
 kind: standalone
-version: 0.3.0
+version: 0.4.0
 manifest_version: 2
 api_version: 1
 description: >-
@@ -82,6 +82,16 @@ config_schema:
     default: 45
     label: "Ring time (seconds)"
     description: "How long an outgoing call rings before it counts as unanswered."
+  answer_delay_seconds:
+    type: int
+    default: 3
+    label: "Pickup delay (seconds)"
+    description: "When you call the bot, it keeps ringing this long before the voice answers, like a person reaching for their phone. 0 answers instantly."
+  answer_delay_jitter_seconds:
+    type: int
+    default: 2
+    label: "Pickup delay randomness (seconds)"
+    description: "Random extra seconds added to the pickup delay, so the same beat never repeats exactly (3-5 seconds with the defaults)."
   max_call_minutes:
     type: int
     default: 15

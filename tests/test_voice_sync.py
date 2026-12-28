@@ -66,6 +66,7 @@ def test_sidecar_env_carries_the_synced_identity(plugin, tmp_path, monkeypatch):
     env = sc.sidecar_env(ctx)
     assert (env["HWV_MODEL"], env["HWV_VOICE"]) == ("gemini-4-live", "Laomedeia")
     assert env["HWV_LUNE_CHOICE"] == str(choice)
+    assert (env["HWV_ANSWER_DELAY"], env["HWV_ANSWER_DELAY_JITTER"]) == ("3", "2")
 
     ctx = FakeCtx(owner_number="+155****4567", voice_model="gemini-3.8-live", voice="Kore", voice_sync=False)
     env = sc.sidecar_env(ctx)

@@ -401,6 +401,8 @@ fn test_config(gemini_url: &str, hermes_url: &str) -> Config {
         hermes_api_url: hermes_url.into(),
         hermes_api_key: "test-key".into(),
         ring_timeout: Duration::from_secs(5),
+        answer_delay: Duration::ZERO,
+        answer_delay_jitter: Duration::ZERO,
         max_duration: Duration::from_secs(60),
         silence_timeout: Duration::from_secs(30),
         hermes_timeout: Duration::from_secs(10),
