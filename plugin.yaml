@@ -1,7 +1,7 @@
 name: wa-voice
 label: WhatsApp Voice Calls
 kind: standalone
-version: 0.2.2
+version: 0.3.0
 manifest_version: 2
 api_version: 1
 description: >-
@@ -51,6 +51,11 @@ config_schema:
     default: "Kore"
     label: "Voice"
     description: "Gemini prebuilt voice, e.g. Kore, Puck, Charon."
+  voice_sync:
+    type: bool
+    default: true
+    label: "Follow Lune Live's model and voice"
+    description: "Use the model, voice and last call's pick from the Lune Live plugin for WhatsApp calls, so both voice plugins sound the same. Saving a voice or model below turns this off, so a deliberate choice here always wins."
   assistant_name:
     type: str
     default: "Hermes"

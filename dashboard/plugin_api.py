@@ -62,6 +62,7 @@ def status():
         "gemini_key": bool(sc.gemini_key()),
         "hermes_api_key": bool(_secret("API_SERVER_KEY")),
         "installed": sc.binary_path().exists(),
+        "voice": sc.voice_identity(_SettingsCtx()),
         "sidecar": None,
         "sidecar_error": None,
         "pairing": _pair_state(),
@@ -95,6 +96,10 @@ def get_settings():
 def save_settings(body: dict):
     schema = _schema()
     types = {"str": str, "int": int, "bool": bool, "dict": dict}
+    # Saving a model or voice here is a deliberate choice: stop mirroring Lune Live, so the next
+    # sync never quietly overwrites it. Re-enable `voice_sync` to follow Lune Live again.
+    if ("voice" in body or "voice_model" in body) and "voice_sync" not in body:
+        body = {**body, "voice_sync": False}
     for key, value in body.items():
         spec = schema.get(key)
         if spec is None:

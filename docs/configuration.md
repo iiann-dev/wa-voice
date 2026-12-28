@@ -16,7 +16,8 @@ Restart the sidecar after a change: the dashboard's **Restart sidecar** button, 
 | `context_mode` | `separate` | `separate`: a small voice agent with a short briefing that asks Hermes through `ask_hermes`. `core_session`: the voice is the model of your WhatsApp chat with Hermes (see below); costs several times more per call |
 | `owner_number` | (required) | Your number, international format |
 | `voice_model` | `gemini-3.8-live` | Gemini Live model |
-| `voice` | `Kore` | Gemini prebuilt voice |
+| `voice` | `Kore` | Gemini prebuilt voice (ignored while `voice_sync` is on and Lune Live has a pick) |
+| `voice_sync` | `true` | Mirror Lune Live's latest call model and voice, read again at every call start so a new pick applies to the next call without restarting the sidecar. Saving `voice` or `voice_model` here turns it off, so a deliberate choice always wins |
 | `assistant_name` | `Hermes` | Fallback name when Hermes gives no persona briefing |
 | `languages` | (empty) | Language codes the voice may speak, e.g. `en-US, ta-IN`. Speech recognition only takes them as hints; set `speech_language` too if it mishears your language |
 | `speech_language` | (automatic) | Your main spoken language, one code (e.g. `ta-IN`). Gemini uses it for recognising your speech and for its voice; much stronger than `languages`, which are only hints |
@@ -40,7 +41,13 @@ Restart the sidecar after a change: the dashboard's **Restart sidecar** button, 
 | `voice_api_url` | Gemini Live endpoint | Advanced: the Live API WebSocket URL, for a proxy. The Gemini key is sent there |
 | `hermes_api_url` | `http://127.0.0.1:8642` | Hermes API server |
 
-**Every Gemini Live option.** `live_config` takes any field of the Live API's setup message and
+**Voice sync with Lune Live.** By default the model and voice come from the Lune Live plugin's
+last call (`~/.hermes/cache/lune-live-last-choice.json`), so setting them once in Lune Live makes
+WhatsApp calls sound the same. The sidecar re-reads that file at every call start, so a new pick in
+Lune Live applies to the next call, inbound included, without a restart. Saving `voice` or
+`voice_sync` here overrides it; set `voice_sync` back to `true` to follow Lune Live again.
+
+**Every Live option.** `live_config` takes any field of the Live API's setup message and
 merges it over the plugin's defaults. Objects merge key by key. `tools` is appended to the
 plugin's own tools rather than replacing them. For example, to change the voice and temperature, and
 let the caller pause longer:

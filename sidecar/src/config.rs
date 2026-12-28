@@ -17,6 +17,8 @@ pub struct Config {
     pub gemini_url: String,
     pub model: String,
     pub voice: String,
+    /// Lune Live's last-choice JSON: when set, each call re-reads the model and voice from it.
+    pub voice_choice_file: Option<PathBuf>,
     pub assistant_name: String,
     /// The owner's own extra rules for the voice (style, language, call length).
     pub voice_instructions: String,
@@ -136,6 +138,10 @@ impl Config {
             gemini_url: var("HWV_GEMINI_URL", crate::gemini::ENDPOINT),
             model: var("HWV_MODEL", "gemini-3.8-live"),
             voice: var("HWV_VOICE", "Kore"),
+            voice_choice_file: {
+                let path = var("HWV_LUNE_CHOICE", "");
+                (!path.is_empty()).then(|| PathBuf::from(path))
+            },
             assistant_name: var("HWV_ASSISTANT_NAME", "Hermes"),
             voice_instructions: var("HWV_VOICE_INSTRUCTIONS", ""),
             languages: list(&var("HWV_LANGUAGES", "")),
@@ -169,6 +175,55 @@ impl Config {
     pub fn store_path(data_dir: &std::path::Path) -> String {
         data_dir.join("whatsapp.db").to_string_lossy().into_owned()
     }
+
+    /// The model and voice for the next call: Lune Live's latest pick when its file names one.
+    pub fn identity(&self) -> (String, String) {
+        identity_from(self.voice_choice_file.as_deref(), &self.model, &self.voice)
+    }
+}
+
+/// Whether a Gemini model id looks usable (values come from another plugin's cache).
+fn valid_model(text: &str) -> bool {
+    (2..=100).contains(&text.len())
+        && text
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+fn valid_voice(text: &str) -> bool {
+    (2..=64).contains(&text.len())
+        && text.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+/// The model and voice a call runs with: Lune Live's latest pick when its file holds a usable one,
+/// otherwise the configured pair. Read at every call start, so a new pick in Lune Live applies to
+/// the next call without restarting the sidecar.
+pub fn identity_from(file: Option<&std::path::Path>, model: &str, voice: &str) -> (String, String) {
+    if let Some(path) = file {
+        if let Ok(raw) = std::fs::read_to_string(path) {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) {
+                let picked = |key: &str| {
+                    value["choice"][key]
+                        .as_str()
+                        .unwrap_or("")
+                        .trim()
+                        .to_owned()
+                };
+                let (picked_model, picked_voice) = (picked("model"), picked("voice"));
+                if valid_model(&picked_model) && valid_voice(&picked_voice) {
+                    return (picked_model, picked_voice);
+                }
+            }
+        }
+    }
+    (model.to_owned(), voice.to_owned())
 }
 
 #[cfg(test)]
@@ -195,5 +250,47 @@ mod tests {
     #[test]
     fn owner_digits() {
         assert_eq!(digits("+1 (555) 123-4567"), "15551234567");
+    }
+
+    fn temp_choice(name: &str, body: &str) -> std::path::PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("wa-voice-{name}-{}.json", rand::random::<u64>()));
+        std::fs::write(&path, body).unwrap();
+        path
+    }
+
+    #[test]
+    fn identity_follows_lune_live_when_valid() {
+        let path = temp_choice(
+            "choice-valid",
+            r#"{"choice":{"model":"gemini-4-live","voice":"Laomedeia"},"base":{}}"#,
+        );
+        assert_eq!(
+            identity_from(Some(&path), "gemini-3.8-live", "Kore"),
+            ("gemini-4-live".to_string(), "Laomedeia".to_string())
+        );
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn identity_falls_back_to_settings() {
+        let missing = std::path::PathBuf::from("/nonexistent/lune-live-last-choice.json");
+        assert_eq!(
+            identity_from(Some(&missing), "cfg-model", "Kore"),
+            ("cfg-model".to_string(), "Kore".to_string())
+        );
+        let bad = temp_choice(
+            "choice-bad",
+            r#"{"choice":{"model":"bad model","voice":"Kore"}}"#,
+        );
+        assert_eq!(
+            identity_from(Some(&bad), "cfg-model", "Kore"),
+            ("cfg-model".to_string(), "Kore".to_string())
+        );
+        std::fs::remove_file(&bad).ok();
+        assert_eq!(
+            identity_from(None, "cfg-model", "Kore"),
+            ("cfg-model".to_string(), "Kore".to_string())
+        );
     }
 }

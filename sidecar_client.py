@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ SETTINGS: dict[str, Any] = {
     "owner_number": "",
     "voice_model": "gemini-3.8-live",
     "voice": "Kore",
+    "voice_sync": True,
     "assistant_name": "Hermes",
     "languages": "",
     "speech_language": "",
@@ -123,6 +125,56 @@ def settings(ctx) -> dict[str, Any]:
     return {key: ctx.get_config(key, default=default) for key, default in SETTINGS.items()}
 
 
+# ── model and voice: follow Lune Live ───────────────────────────────────────────────────────────
+# Lune Live is the source of truth: every call start remembers the model and voice it used in
+# `<hermes home>/cache/lune-live-last-choice.json`. WA Voice reads that pick so both plugins sound
+# the same. A voice or model saved in this plugin's own settings turns `voice_sync` off (see the
+# dashboard), so a deliberate choice here always wins over the mirror.
+
+_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$")
+_VOICE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,63}$")
+
+
+def hermes_home() -> Path:
+    try:
+        from hermes_constants import get_hermes_home
+
+        return Path(get_hermes_home())
+    except Exception:
+        return Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+
+
+def lune_live_choice_path() -> Path:
+    return hermes_home() / "cache" / "lune-live-last-choice.json"
+
+
+def lune_live_choice() -> dict[str, str]:
+    """The model and voice of Lune Live's latest call, or {} when there is no usable one."""
+    try:
+        raw = json.loads(lune_live_choice_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    pick = raw.get("choice") if isinstance(raw, dict) else None
+    if not isinstance(pick, dict):
+        return {}
+    model = str(pick.get("model") or "").strip()
+    voice = str(pick.get("voice") or "").strip()
+    if not _MODEL_RE.match(model) or not _VOICE_RE.match(voice):
+        return {}
+    return {"model": model, "voice": voice}
+
+
+def voice_identity(ctx) -> dict[str, str]:
+    """What a call runs with: Lune Live's latest pick, else this plugin's own settings."""
+    s = settings(ctx)
+    if s["voice_sync"]:
+        pick = lune_live_choice()
+        if pick:
+            return {**pick, "source": "lune-live"}
+    return {"model": str(s["voice_model"] or "").strip(), "voice": str(s["voice"] or "").strip(),
+            "source": "wa-voice"}
+
+
 def gemini_key() -> str:
     """The Gemini key Hermes's own Gemini provider uses, in the same order (GOOGLE_API_KEY first)."""
     from agent.secret_scope import get_secret
@@ -135,10 +187,14 @@ def sidecar_env(ctx) -> dict[str, str]:
     from agent.secret_scope import get_secret
 
     s = settings(ctx)
+    ident = voice_identity(ctx)
     env = {
         "HWV_OWNER": str(s["owner_number"]),
-        "HWV_MODEL": str(s["voice_model"]),
-        "HWV_VOICE": str(s["voice"]),
+        "HWV_MODEL": str(ident["model"]),
+        "HWV_VOICE": str(ident["voice"]),
+        # The sidecar re-reads Lune Live's latest pick at each call start, so a voice change in
+        # Lune Live reaches even an inbound call without restarting this service.
+        "HWV_LUNE_CHOICE": str(lune_live_choice_path()) if s["voice_sync"] else "",
         "HWV_ASSISTANT_NAME": str(s["assistant_name"]),
         "HWV_LANGUAGES": str(s["languages"]),
         "HWV_SPEECH_LANGUAGE": str(s["speech_language"]),

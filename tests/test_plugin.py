@@ -199,4 +199,11 @@ def test_dashboard_settings_reject_unknown_keys_and_wrong_types(plugin, monkeypa
         [prefix + "ring_timeout_seconds", "30"],
         [prefix + "answer_inbound", "false"],
         [prefix + "live_config", '{"a": {}}'],
+        # A deliberate voice choice stops the Lune Live mirror, so a later sync cannot overwrite it.
+        [prefix + "voice_sync", "false"],
     ]
+
+    calls.clear()
+    api.save_settings({"voice": "Puck", "voice_sync": True})
+    assert calls == [[prefix + "voice", "Puck"], [prefix + "voice_sync", "true"]]
+

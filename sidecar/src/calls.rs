@@ -720,9 +720,10 @@ impl Bridge {
                 "behavior": "NON_BLOCKING",
             }));
         }
+        let (model, voice) = self.cfg.identity();
         Setup {
-            model: self.cfg.model.clone(),
-            voice: self.cfg.voice.clone(),
+            model,
+            voice,
             system_instruction,
             functions,
             languages: self.cfg.languages.clone(),
@@ -743,9 +744,10 @@ impl Bridge {
         vocabulary.extend(ctx.vocabulary);
         vocabulary.sort();
         vocabulary.dedup();
+        let (model, voice) = self.cfg.identity();
         Setup {
-            model: self.cfg.model.clone(),
-            voice: self.cfg.voice.clone(),
+            model,
+            voice,
             system_instruction: ctx.system_instruction,
             functions,
             languages: self.cfg.languages.clone(),

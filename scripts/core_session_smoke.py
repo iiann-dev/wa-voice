@@ -116,6 +116,7 @@ async def main(plugin_dir: Path) -> int:
     cs, sc = load_plugin(plugin_dir)
     session_module = cs
     s = sc.settings(Ctx())
+    identity = sc.voice_identity(Ctx())
     service = cs.Service(
         owner=str(s["owner_number"]), token="smoke", voice_tools=str(s["voice_tools"]),
         history_chars=int(s["history_chars"]), voice_instructions=str(s["voice_instructions"]),
@@ -140,9 +141,9 @@ async def main(plugin_dir: Path) -> int:
                                                     "required": ["request"]}, "behavior": "NON_BLOCKING"}]  # fmt: skip
     transcription = {"customVocabulary": ctx["vocabulary"]} if ctx["vocabulary"] else {}
     setup = {
-        "model": f"models/{s['voice_model']}",
+        "model": f"models/{identity['model']}",
         "generationConfig": {"responseModalities": ["AUDIO"],
-                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": s["voice"]}}}},
+                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": identity["voice"]}}}},
         "systemInstruction": {"parts": [{"text": ctx["system_instruction"]}]},
         "inputAudioTranscription": transcription, "outputAudioTranscription": transcription,
         "tools": [{"functionDeclarations": functions}],
