@@ -662,7 +662,7 @@ impl Bridge {
         let extra = if jitter == 0 {
             0
         } else {
-            rand::rng().random_range(0..=jitter)
+            rand::random_range(0..=jitter)
         };
         Duration::from_secs(base + extra)
     }
