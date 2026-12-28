@@ -7,10 +7,25 @@ import json
 from conftest import FakeCtx
 
 
-def _lune_pick(home, model="gemini-4-live", voice="Laomedeia"):
+def _lune_pick(
+    home, model="gemini-4-live", voice="Laomedeia", persona_name="Ellena", persona_text="You are warm and mischievous."
+):
     path = home / "cache" / "lune-live-last-choice.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"choice": {"model": model, "voice": voice, "persona": "hermes"}, "base": {}}))
+    path.write_text(
+        json.dumps(
+            {
+                "choice": {
+                    "model": model,
+                    "voice": voice,
+                    "persona": "hermes",
+                    "persona_name": persona_name,
+                    "persona_text": persona_text,
+                },
+                "base": {},
+            }
+        )
+    )
     return path
 
 
@@ -52,7 +67,22 @@ def test_sidecar_env_carries_the_synced_identity(plugin, tmp_path, monkeypatch):
     assert (env["HWV_MODEL"], env["HWV_VOICE"]) == ("gemini-4-live", "Laomedeia")
     assert env["HWV_LUNE_CHOICE"] == str(choice)
 
-    ctx = FakeCtx(owner_number="+15551234567", voice_model="gemini-3.8-live", voice="Kore", voice_sync=False)
+    ctx = FakeCtx(owner_number="+155****4567", voice_model="gemini-3.8-live", voice="Kore", voice_sync=False)
     env = sc.sidecar_env(ctx)
     assert (env["HWV_MODEL"], env["HWV_VOICE"]) == ("gemini-3.8-live", "Kore")
     assert env["HWV_LUNE_CHOICE"] == ""
+
+
+def test_persona_is_read_from_the_lune_pick(plugin, tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    sc = plugin.sidecar_client
+    _lune_pick(tmp_path / "hermes")
+    assert sc.lune_live_persona() == {"name": "Ellena", "text": "You are warm and mischievous."}
+
+    # Files written before persona sync carried no persona text: nothing to apply.
+    _lune_pick(tmp_path / "hermes", persona_text="")
+    assert sc.lune_live_persona() == {}
+
+    # A broken cache file never becomes a persona.
+    (tmp_path / "hermes" / "cache" / "lune-live-last-choice.json").write_text("{bad")
+    assert sc.lune_live_persona() == {}

@@ -147,13 +147,17 @@ def lune_live_choice_path() -> Path:
     return hermes_home() / "cache" / "lune-live-last-choice.json"
 
 
-def lune_live_choice() -> dict[str, str]:
-    """The model and voice of Lune Live's latest call, or {} when there is no usable one."""
+def _choice_record() -> dict:
     try:
         raw = json.loads(lune_live_choice_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    pick = raw.get("choice") if isinstance(raw, dict) else None
+    return raw if isinstance(raw, dict) else {}
+
+
+def lune_live_choice() -> dict[str, str]:
+    """The model and voice of Lune Live's latest call, or {} when there is no usable one."""
+    pick = _choice_record().get("choice")
     if not isinstance(pick, dict):
         return {}
     model = str(pick.get("model") or "").strip()
@@ -161,6 +165,18 @@ def lune_live_choice() -> dict[str, str]:
     if not _MODEL_RE.match(model) or not _VOICE_RE.match(voice):
         return {}
     return {"model": model, "voice": voice}
+
+
+def lune_live_persona() -> dict[str, str]:
+    """The name and spoken persona text Lune Live last used, or {} when the pick carries none."""
+    pick = _choice_record().get("choice")
+    if not isinstance(pick, dict):
+        return {}
+    text = str(pick.get("persona_text") or "").strip()
+    if not text:
+        return {}
+    name = re.sub(r"[^\w .'\-]", "", str(pick.get("persona_name") or "")).strip()[:40]
+    return {"name": name or "Hermes", "text": text[:12000]}
 
 
 def voice_identity(ctx) -> dict[str, str]:

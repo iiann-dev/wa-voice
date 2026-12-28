@@ -41,11 +41,14 @@ Restart the sidecar after a change: the dashboard's **Restart sidecar** button, 
 | `voice_api_url` | Gemini Live endpoint | Advanced: the Live API WebSocket URL, for a proxy. The Gemini key is sent there |
 | `hermes_api_url` | `http://127.0.0.1:8642` | Hermes API server |
 
-**Voice sync with Lune Live.** By default the model and voice come from the Lune Live plugin's
-last call (`~/.hermes/cache/lune-live-last-choice.json`), so setting them once in Lune Live makes
-WhatsApp calls sound the same. The sidecar re-reads that file at every call start, so a new pick in
-Lune Live applies to the next call, inbound included, without a restart. Saving `voice` or
-`voice_sync` here overrides it; set `voice_sync` back to `true` to follow Lune Live again.
+**Voice sync with Lune Live.** By default the model, voice and persona come from the Lune Live
+plugin's last call (`~/.hermes/cache/lune-live-last-choice.json`), so setting them once in Lune Live
+makes WhatsApp calls sound the same. The sidecar re-reads that file at every call start, so a new
+pick in Lune Live applies to the next call, inbound included, without a restart. The persona block
+travels in that file too: when Lune Live's persona is a custom one or its default with a SOUL.md,
+the voice speaks with exactly that prose, and the Hermes briefing is kept underneath as what it
+knows about you. Saving `voice` or `voice_sync` here overrides the mirror; set `voice_sync` back to
+`true` to follow Lune Live again.
 
 **Every Live option.** `live_config` takes any field of the Live API's setup message and
 merges it over the plugin's defaults. Objects merge key by key. `tools` is appended to the

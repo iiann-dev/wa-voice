@@ -99,7 +99,7 @@ dashboard's **WhatsApp Voice** tab, in Desktop plugin settings, or with `hermes 
 | `owner_number` | International format. The only number called, and the only caller answered. |
 | `context_mode` | `separate` (cheap voice agent that asks Hermes) or `core_session` (the voice is your WhatsApp chat's model). |
 | `voice`, `voice_model` | Gemini Live voice and model (follow Lune Live's latest pick by default; see `voice_sync`). |
-| `voice_sync` | Follow the model and voice last used by the Lune Live plugin, so both voice plugins sound the same. Saving `voice`/`voice_model` here turns it off. |
+| `voice_sync` | Follow the model, voice and persona last used by the Lune Live plugin, so both voice plugins sound like the same person. Saving `voice`/`voice_model` here turns it off. |
 | `languages`, `speech_language` | Language hints and the main spoken language. |
 | `voice_instructions` | Your own rules for tone, language and call length. |
 | `answer_inbound`, `send_summary` | Pick up calls / send the post-call summary. |

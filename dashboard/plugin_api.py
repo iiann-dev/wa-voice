@@ -63,6 +63,7 @@ def status():
         "hermes_api_key": bool(_secret("API_SERVER_KEY")),
         "installed": sc.binary_path().exists(),
         "voice": sc.voice_identity(_SettingsCtx()),
+        "persona": sc.lune_live_persona(),
         "sidecar": None,
         "sidecar_error": None,
         "pairing": _pair_state(),

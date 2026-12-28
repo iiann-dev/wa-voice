@@ -695,9 +695,12 @@ impl Bridge {
                 self.cfg.languages.join(", ")
             ));
         }
+        let id = self.cfg.identity();
         let system_instruction = system_instruction(
             &self.cfg.assistant_name,
             &persona,
+            &id.persona_name,
+            &id.persona_text,
             &owner_instructions,
             tools_note,
             context,
@@ -720,7 +723,7 @@ impl Bridge {
                 "behavior": "NON_BLOCKING",
             }));
         }
-        let (model, voice) = self.cfg.identity();
+        let (model, voice) = (id.model, id.voice);
         Setup {
             model,
             voice,
@@ -744,11 +747,23 @@ impl Bridge {
         vocabulary.extend(ctx.vocabulary);
         vocabulary.sort();
         vocabulary.dedup();
-        let (model, voice) = self.cfg.identity();
+        let id = self.cfg.identity();
+        let mut system_instruction = ctx.system_instruction;
+        if !id.persona_text.is_empty() {
+            let who = if id.persona_name.is_empty() {
+                self.cfg.assistant_name.clone()
+            } else {
+                id.persona_name.clone()
+            };
+            system_instruction.push_str(&format!(
+                "\n\nThe owner also uses this same persona on Lune Live voice calls; speak as {who} in this character:\n{}",
+                id.persona_text
+            ));
+        }
         Setup {
-            model,
-            voice,
-            system_instruction: ctx.system_instruction,
+            model: id.model,
+            voice: id.voice,
+            system_instruction,
             functions,
             languages: self.cfg.languages.clone(),
             speech_language: self.cfg.speech_language.clone(),
@@ -1165,16 +1180,34 @@ impl Bridge {
 fn system_instruction(
     name: &str,
     persona: &str,
+    persona_name: &str,
+    persona_text: &str,
     owner_instructions: &str,
     tools_note: &str,
     context: &str,
 ) -> String {
-    let identity = if persona.is_empty() {
+    let who = if persona_name.is_empty() {
+        name
+    } else {
+        persona_name
+    };
+    let identity = if !persona_text.is_empty() {
+        // Lune Live's own persona, carried over verbatim, so both voice plugins are one person.
+        format!(
+            "You are {who}, the owner's personal assistant. This is the same persona you speak with \
+             on Lune Live voice calls; keep its character, style and moods exactly:\n{persona_text}"
+        )
+    } else if persona.is_empty() {
         format!("You are {name}, the owner's personal assistant.")
     } else {
         format!(
             "Hermes describes who you are and who the owner is; stay in that character:\n{persona}"
         )
+    };
+    let memory = if !persona_text.is_empty() && !persona.is_empty() {
+        format!("\nWhat Hermes knows about the owner and this call:\n{persona}")
+    } else {
+        String::new()
     };
     format!(
         "{identity}\n\nYou are talking with the owner on a live WhatsApp voice call.\n\
@@ -1183,7 +1216,7 @@ fn system_instruction(
          - End the call when the owner says goodbye, or once the purpose is done and they have nothing \
          more: give a brief goodbye and call end_call in that same reply. Never call end_call while \
          asking a question.\n\
-         {owner_instructions}\n\n\
+         {owner_instructions}{memory}\n\n\
          {context}"
     )
 }
@@ -1309,14 +1342,40 @@ mod tests {
 
     #[test]
     fn persona_replaces_the_default_identity() {
-        let plain = system_instruction("Hermes", "", "", "tools", "ctx");
+        let plain = system_instruction("Hermes", "", "", "", "", "tools", "ctx");
         assert!(plain.starts_with("You are Hermes, the owner's personal assistant."));
-        let briefed =
-            system_instruction("Hermes", "You are Nova.", "Speak Spanish.", "tools", "ctx");
+        let briefed = system_instruction(
+            "Hermes",
+            "You are Nova.",
+            "",
+            "",
+            "Speak Spanish.",
+            "tools",
+            "ctx",
+        );
         assert!(briefed.contains("You are Nova."));
         assert!(briefed.contains("Speak Spanish."));
         assert!(!briefed.contains("You are Hermes"));
         assert!(briefed.ends_with("ctx"));
+    }
+
+    #[test]
+    fn lune_persona_leads_the_identity_and_keeps_the_memory() {
+        let out = system_instruction(
+            "Hermes",
+            "You are Nova from Hermes.",
+            "Ellena",
+            "Warm, playful, never generic.",
+            "",
+            "tools",
+            "ctx",
+        );
+        assert!(out.starts_with("You are Ellena, the owner's personal assistant."));
+        assert!(out.contains("Warm, playful, never generic."));
+        assert!(out.contains(
+            "What Hermes knows about the owner and this call:\nYou are Nova from Hermes."
+        ));
+        assert!(out.ends_with("ctx"));
     }
 
     #[test]

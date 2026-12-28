@@ -176,10 +176,21 @@ impl Config {
         data_dir.join("whatsapp.db").to_string_lossy().into_owned()
     }
 
-    /// The model and voice for the next call: Lune Live's latest pick when its file names one.
-    pub fn identity(&self) -> (String, String) {
+    /// The model, voice and persona for the next call: Lune Live's latest pick when available.
+    pub fn identity(&self) -> Identity {
         identity_from(self.voice_choice_file.as_deref(), &self.model, &self.voice)
     }
+}
+
+/// What one call speaks with: Lune Live's last pick, or the configured fallback.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Identity {
+    pub model: String,
+    pub voice: String,
+    /// The persona's display name ("" when the pick carried none).
+    pub persona_name: String,
+    /// The persona's spoken instructions, exactly as Lune Live uses them ("" when absent).
+    pub persona_text: String,
 }
 
 /// Whether a Gemini model id looks usable (values come from another plugin's cache).
@@ -202,10 +213,17 @@ fn valid_voice(text: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 
-/// The model and voice a call runs with: Lune Live's latest pick when its file holds a usable one,
-/// otherwise the configured pair. Read at every call start, so a new pick in Lune Live applies to
-/// the next call without restarting the sidecar.
-pub fn identity_from(file: Option<&std::path::Path>, model: &str, voice: &str) -> (String, String) {
+/// The identity for a call: Lune Live's latest pick when its file holds a usable model and voice,
+/// otherwise the configured pair. The persona shown there is carried along so WA Voice speaks as
+/// the same person. Read at every call start, so a new pick applies to the next call, inbound
+/// included, without restarting the sidecar.
+pub fn identity_from(file: Option<&std::path::Path>, model: &str, voice: &str) -> Identity {
+    let mut out = Identity {
+        model: model.to_owned(),
+        voice: voice.to_owned(),
+        persona_name: String::new(),
+        persona_text: String::new(),
+    };
     if let Some(path) = file
         && let Ok(raw) = std::fs::read_to_string(path)
         && let Ok(raw_value) = serde_json::from_str::<serde_json::Value>(&raw)
@@ -219,11 +237,26 @@ pub fn identity_from(file: Option<&std::path::Path>, model: &str, voice: &str) -
         };
         let (picked_model, picked_voice) = (picked("model"), picked("voice"));
         if valid_model(&picked_model) && valid_voice(&picked_voice) {
-            return (picked_model, picked_voice);
+            out.model = picked_model;
+            out.voice = picked_voice;
+            out.persona_name = picked("persona_name")
+                .chars()
+                .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '.' | '\'' | '-'))
+                .take(40)
+                .collect::<String>()
+                .trim()
+                .to_string();
+            out.persona_text = picked("persona_text")
+                .chars()
+                .take(MAX_PERSONA_CHARS)
+                .collect();
         }
     }
-    (model.to_owned(), voice.to_owned())
+    out
 }
+
+/// A hard cap on persona text read from another plugin's cache (Lune Live caps SOUL.md at 12000).
+const MAX_PERSONA_CHARS: usize = 12000;
 
 #[cfg(test)]
 mod tests {
@@ -262,34 +295,39 @@ mod tests {
     fn identity_follows_lune_live_when_valid() {
         let path = temp_choice(
             "choice-valid",
-            r#"{"choice":{"model":"gemini-4-live","voice":"Laomedeia"},"base":{}}"#,
+            r#"{"choice":{"model":"gemini-4-live","voice":"Laomedeia","persona_name":"Ellena","persona_text":"You are warm and mischievous."},"base":{}}"#,
         );
-        assert_eq!(
-            identity_from(Some(&path), "gemini-3.8-live", "Kore"),
-            ("gemini-4-live".to_string(), "Laomedeia".to_string())
-        );
+        let got = identity_from(Some(&path), "gemini-3.8-live", "Kore");
+        assert_eq!(got.model, "gemini-4-live");
+        assert_eq!(got.voice, "Laomedeia");
+        assert_eq!(got.persona_name, "Ellena");
+        assert_eq!(got.persona_text, "You are warm and mischievous.");
         std::fs::remove_file(&path).ok();
     }
 
     #[test]
     fn identity_falls_back_to_settings() {
         let missing = std::path::PathBuf::from("/nonexistent/lune-live-last-choice.json");
+        let got = identity_from(Some(&missing), "cfg-model", "Kore");
         assert_eq!(
-            identity_from(Some(&missing), "cfg-model", "Kore"),
-            ("cfg-model".to_string(), "Kore".to_string())
+            (got.model.as_str(), got.voice.as_str()),
+            ("cfg-model", "Kore")
         );
+        assert!(got.persona_text.is_empty() && got.persona_name.is_empty());
         let bad = temp_choice(
             "choice-bad",
             r#"{"choice":{"model":"bad model","voice":"Kore"}}"#,
         );
+        let got = identity_from(Some(&bad), "cfg-model", "Kore");
         assert_eq!(
-            identity_from(Some(&bad), "cfg-model", "Kore"),
-            ("cfg-model".to_string(), "Kore".to_string())
+            (got.model.as_str(), got.voice.as_str()),
+            ("cfg-model", "Kore")
         );
         std::fs::remove_file(&bad).ok();
+        let got = identity_from(None, "cfg-model", "Kore");
         assert_eq!(
-            identity_from(None, "cfg-model", "Kore"),
-            ("cfg-model".to_string(), "Kore".to_string())
+            (got.model.as_str(), got.voice.as_str()),
+            ("cfg-model", "Kore")
         );
     }
 }
