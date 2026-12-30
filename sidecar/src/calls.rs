@@ -285,6 +285,15 @@ impl Calls {
         }
     }
 
+    /// Releases the active slot when the owner calls again before the old call reported its end
+    /// (WhatsApp sometimes drops the terminate stanza). The new call wins over a dead one.
+    fn replace_active(&self, reason: &str) -> Option<String> {
+        let previous = self.active()?;
+        log::info!("call {previous}: {reason}");
+        self.finish(&previous, Status::Completed, reason);
+        Some(previous)
+    }
+
     fn update(&self, id: &str, f: impl FnOnce(&mut CallRecord)) {
         if let Some(r) = self.records.lock().unwrap().iter_mut().find(|r| r.id == id) {
             f(r);
@@ -610,6 +619,9 @@ impl Bridge {
         let Some(client) = self.client.clone() else {
             return;
         };
+        // A call the owner gave up on does not always report its end; if they call again, the new
+        // call wins instead of being dropped for three minutes by a dead one.
+        self.calls.replace_active("replaced by a new call");
         let record = match self.calls.begin("inbound", "owner called") {
             Ok(r) => r,
             Err(e) => return log::info!("ignoring owner call: {e}"),
@@ -1346,6 +1358,24 @@ mod tests {
         assert!(calls.active().is_none());
         assert!(calls.begin("inbound", "b").is_ok());
         assert_eq!(calls.recent(1)[0].direction, "inbound");
+    }
+
+    #[test]
+    fn a_new_call_replaces_a_dead_one() {
+        let calls = Calls::default();
+        let dead = calls.begin("inbound", "owner called").unwrap();
+        assert_eq!(
+            calls.replace_active("replaced by a new call").as_deref(),
+            Some(dead.id.as_str())
+        );
+        assert!(calls.active().is_none());
+        assert_eq!(calls.get(&dead.id).unwrap().status, Status::Completed);
+        assert_eq!(
+            calls.get(&dead.id).unwrap().end_reason.as_deref(),
+            Some("replaced by a new call")
+        );
+        assert!(calls.begin("inbound", "owner called").is_ok());
+        assert_eq!(calls.replace_active("nothing to replace"), None);
     }
 
     #[test]
