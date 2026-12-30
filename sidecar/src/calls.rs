@@ -1375,6 +1375,7 @@ mod tests {
             Some("replaced by a new call")
         );
         assert!(calls.begin("inbound", "owner called").is_ok());
+        let _ = calls.replace_active("replaced by a new call");
         assert_eq!(calls.replace_active("nothing to replace"), None);
     }
 
